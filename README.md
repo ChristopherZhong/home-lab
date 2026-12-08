@@ -1,6 +1,7 @@
 # 🏡 Kubernetes Home Lab
 
 [![Validate AI assets](https://github.com/ChristopherZhong/home-lab/actions/workflows/validate-ai-assets.yml/badge.svg)](https://github.com/ChristopherZhong/home-lab/actions/workflows/validate-ai-assets.yml)
+[![CI](https://github.com/ChristopherZhong/home-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherZhong/home-lab/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/github/license/ChristopherZhong/home-lab)](LICENSE)
 [![Renovate enabled](https://img.shields.io/badge/Renovate-enabled-1A1F6C?logo=renovatebot&logoColor=white)](renovate.json)
 [![Last commit](https://img.shields.io/github/last-commit/ChristopherZhong/home-lab)](https://github.com/ChristopherZhong/home-lab/commits/main)

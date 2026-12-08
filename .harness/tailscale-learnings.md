@@ -23,6 +23,7 @@ related manifests to this repository.
   `Established`, or sequencing Argo CD Applications so CRDs are applied first.
 
 Relevant files
+
 - `apps/tailscale/kustomization.yaml`
 - `apps/tailscale/remove-operator-oauth-secret.yaml`
 - `apps/tailscale/README.md`
