@@ -1,7 +1,0 @@
-{
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "platform": "github",
-  "repositories": ["ChristopherZhong/home-lab"],
-  "onboarding": false,
-  "requireConfig": "optional"
-}
