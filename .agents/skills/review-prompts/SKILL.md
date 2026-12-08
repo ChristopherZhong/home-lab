@@ -3,9 +3,14 @@ name: review-prompts
 description: Analyze reusable prompts in `.agents/prompts` for contradictions, inconsistencies, and gaps.
 ---
 
-# Review Prompt
+# Review Prompts
 
 Use this skill to audit the repository's reusable prompts for quality, consistency, and coverage. This skill supports both general audits and pre-commit checkpoints.
+
+For the complete AI asset review, use
+`.agents/skills/review-ai-assets/SKILL.md`. It combines these prompt checks with
+the six dedicated semantic checks for contradictions, ambiguity, persona,
+cognitive load, coverage, and composition.
 
 User-facing prompt reference:
 
@@ -26,14 +31,14 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 - `.agents/agents/` (to check if agents duplicate prompt content instead of referencing it)
 - `AGENTS.md` (to validate workflow descriptions against repository guidance)
 - `README.md` (to catch documentation drift between prompts and reality)
-- `QUESTIONS.md` and `SUGGESTIONS.md` (to identify unresolved decisions that should inform prompts)
+- `QUESTIONS.md` and `SUGGESTIONS.md`, when present (to identify unresolved decisions that should inform prompts)
 
 ## Workflow
 
 ### Phase 1: Technical Correctness & Consistency
 
 1. **Verify skill linkage:** For each prompt, check that it references the correct skill file and that the skill file actually exists.
-1. **Check frontmatter:** Ensure all prompts follow consistent YAML frontmatter structure (filename and location naming conventions).
+1. **Check structure:** Ensure each prompt has an H1 title, a `Workflow reference:` list, requirements, and an output format. Prompts have no frontmatter.
 1. **Validate repository references:** Confirm that any files, directories, or commands mentioned in prompts actually exist.
 1. **Compare output formats:** Identify inconsistencies in how prompts structure their expected outputs (e.g., some use "Findings" vs "Risks").
 1. **Detect duplication:** Identify prompts that describe overlapping workflows without clear differentiation or explicit variants.
@@ -42,7 +47,7 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 
 1. **Check verb consistency:** Ensure prompts use consistent language for similar actions (e.g., "Review" vs "Analyze" vs "Audit").
 1. **Assess requirement clarity:** Identify vague or subjective language that could lead to ambiguous interpretations.
-1. **Validate focus areas:** Ensure "Focus on" or "Check" sections stay narrow and actionable (not diluted across too many concerns).
+1. **Validate focus areas:** Ensure the requirements section stays narrow and actionable (not diluted across too many concerns).
 1. **Examine examples:** If prompts include examples, verify they reflect the repository's actual patterns and current state.
 
 ### Phase 3: Coverage & Gaps
@@ -59,7 +64,7 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 1. **Technical issues found**
    - Missing or incorrect skill references
    - Non-existent files or directories mentioned
-   - Inconsistent frontmatter or structure
+   - Inconsistent or missing structure
    - Duplication (with specific prompts named)
 
 1. **Consistency issues**
@@ -90,7 +95,7 @@ Use this checklist when reviewing prompts:
 
 - [ ] All skill references point to files that exist
 - [ ] All repository file/directory references match current structure
-- [ ] Frontmatter is consistent with other prompts
+- [ ] Structure is consistent with other prompts (H1, workflow reference, requirements, output format, no frontmatter)
 - [ ] Output format is specific and actionable
 - [ ] Terminology aligns with repository conventions (from `AGENTS.md`)
 - [ ] No conflicting guidance with related prompts

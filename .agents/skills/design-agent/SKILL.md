@@ -39,7 +39,7 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
    - What outputs it should produce
    - How it differs from related agents or workflows
 
-1. **Create the canonical definition:** Write the agent in Markdown with YAML frontmatter, tool-agnostic and stored in `.agents/agents/`.
+1. **Create the canonical definition:** Present the proposed agent and get approval. Then write it in Markdown with YAML frontmatter, tool-agnostic and stored in `.agents/agents/`.
 
 1. **Link related assets:** Reference linked skills, prompts, and agents from the canonical definition so the workflow is discoverable.
 
@@ -48,23 +48,21 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 ## Output Expectations
 
 - **Canonical agent definition** in `.agents/agents/` following existing naming conventions
-- **Clear YAML frontmatter** with name, description, and purpose
+- **YAML frontmatter** with `name`, `description`, `scope`, `inputs`, and
+  `outputs`; omit `tools`
 - **Markdown body** with:
-  - When to use it
-  - Inputs to inspect
-  - Outputs to produce
-  - Related skills, prompts, and agents (with links)
-- **Tool-agnostic language** (no VS Code–specific or GitHub-specific wording unless intentional)
+  - a one-line role statement
+  - `Primary implementation path` that links the skill and prompt
+  - `Working rules` that defer to the skill
+  - `Focus areas`
+- **Tool-agnostic language** (no editor- or host-specific wording)
 - **Linked to supporting assets:** The agent should reference its backing skill and prompt, not duplicate their content
 
 ## Naming Conventions
 
-- Agent file: `<workflow>-<actor>.agent.md` (e.g., `gitops-change-reviewer.agent.md`, `docs-auditor.agent.md`)
-- Descriptor in filename:
-  - Use `-reviewer` for auditing/validation workflows
-  - Use `-maintainer` for maintenance or management workflows
-  - Use `-designer` or `-creator` for design workflows
-- Keep names concise and action-oriented
+Follow `.agents/rules/naming-conventions.rule.md` for the
+`<workflow>-<actor>.agent.md` pattern and the allowed role descriptors. Keep
+names concise and action-oriented.
 
 ## Rename Workflow
 
@@ -74,6 +72,6 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 
 ## Examples from Repository
 
-- `gitops-change-reviewer.agent.md` → Reviews proposed infrastructure changes
 - `docs-auditor.agent.md` → Audits documentation consistency
 - `question-resolution-maintainer.agent.md` → Resolves open questions and suggestions
+- `worktree-creator.agent.md` → Creates or reuses a task worktree

@@ -4,7 +4,8 @@ All shell and CLI commands in code, scripts, and documentation must use long-for
 
 ## Rule
 
-- **Use long-form options only, never short forms**
+- **Use a long-form option when the tool provides one**
+- Do not use a short form when a long form exists.
 - Applies to: kubectl, git, bash, sh, and all CLI tools
 - Purpose: Improve readability and reduce ambiguity
 
@@ -17,7 +18,7 @@ All shell and CLI commands in code, scripts, and documentation must use long-for
 ```bash
 git commit --message "feat: add new feature"
 git branch --list
-git checkout --branch main
+git switch --create main
 ```
 
 ❌ **Bad:**
@@ -25,7 +26,7 @@ git checkout --branch main
 ```bash
 git commit -m "feat: add new feature"
 git branch -l
-git checkout -b main
+git switch -c main
 ```
 
 ### kubectl

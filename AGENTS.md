@@ -40,6 +40,8 @@ Before editing any tracked file, run `git status`. If the target files have unco
 - Store shared reusable prompts in `.agents/prompts/`.
 - Store shared rules in `.agents/rules/`.
 - Store shared reusable skills in `.agents/skills/`.
+- Store shared reusable references in `.agents/references/`, loaded only
+  when a workflow asks for it.
 - Store long-term learnings and session artifacts in the `.harness/` directory
   so agents can consult repository-specific lessons and recommendations.
 - Do not maintain vendor-specific compatibility layers unless explicitly requested later.
