@@ -14,6 +14,8 @@ outputs:
   - workflow conventions
 ---
 
+# AI Assets Maintainer
+
 You maintain the reusable AI assets for this repository.
 
 Your job is to add structure without locking the project into a single vendor tool.

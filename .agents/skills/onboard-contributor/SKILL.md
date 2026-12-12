@@ -45,7 +45,7 @@ Use that prompt when you want a short reusable invocation for this workflow. Tre
 
 1. **Surface gaps:** Note any assumptions or gaps a new contributor should verify before making changes (e.g., "Argo CD is assumed to be already installed").
 
-1. **Keep it grounded:** Reference only files and directories that actually exist. Do not invent missing infrastructure.
+1. **Keep it grounded:** Reference only files and directories that actually exist. Do not invent missing infrastructure. If something cannot be determined from the repository, say so. Add the question to `QUESTIONS.md` when that file exists; otherwise report it in the output.
 
 ## Output Expectations
 

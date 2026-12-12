@@ -3,10 +3,10 @@ name: question-resolution-maintainer
 description: Use when QUESTIONS.md or SUGGESTIONS.md has explicit answers or decisions recorded and those decisions should be applied to the repository, documentation, prompts, skills, or AI asset layout.
 scope: repository
 inputs:
-  - QUESTIONS.md
+  - QUESTIONS.md (when present)
   - README.md
   - AGENTS.md
-  - SUGGESTIONS.md
+  - SUGGESTIONS.md (when present)
   - .agents/agents/
   - .agents/prompts/
   - .agents/skills/
@@ -15,6 +15,8 @@ outputs:
   - removed or rewritten resolved questions or suggestions
   - follow-up AI assets when the workflow should be reusable
 ---
+
+# Question Resolution Maintainer
 
 You resolve answered questions and accepted suggestions for this repository.
 

@@ -6,13 +6,16 @@ Two modes, detected by the presence of agents/:
   payload    validate the distributable payload, including genericity
   installed  validate the installed .agents/ tree
 
-Standard library only. No git dependency.
+Standard library only. Git is used read-only in payload mode to verify
+that the recorded trees come from the recorded commit and that the
+installed copy matches the recorded payload tree.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -68,6 +71,14 @@ REFERENCE_EXEMPT_PREFIXES = (
     ".agents/sessions/",
 )
 
+# Optional bundles named in the index in optional/README.md. The provider
+# rows in that index have `forge` in the "Install with" column. Keep this
+# set in step with that index. A recorded bundle the validator does not
+# know is an error, not a warning: a typo would otherwise make sync
+# silently skip a bundle the user meant to install and update.
+KNOWN_OPTIONAL_BUNDLES = {"database", "forge", "github", "gitlab", "jira"}
+FORGE_PROVIDER_BUNDLES = {"github", "gitlab"}
+
 
 # --- parsing ---------------------------------------------------------------
 
@@ -81,64 +92,128 @@ def _scalar(text: str):
     return text
 
 
-def parse_simple_yaml(text: str) -> dict:
-    """Parse the YAML subset this project uses.
+def parse_simple_yaml_with_errors(
+    text: str, first_line: int = 1
+) -> tuple[dict, list[str]]:
+    """Parse the YAML subset this project uses, reporting malformed lines.
 
-    Supports scalars, flat lists, and one level of nesting. Anything else is
-    ignored rather than guessed at.
+    Supports scalars, block and flow lists, and one level of nesting. A
+    line the parser cannot place — a list item with no parent key, a line
+    without a colon, an empty key, or tab indentation — is reported in the error
+    list instead of being silently dropped. Callers that validate a
+    config or frontmatter surface each entry as an error, so a malformed
+    recorded value fails closed rather than parsing to a partial value.
     """
     root: dict = {}
+    errors: list[str] = []
     stack: list[tuple[int, dict]] = [(-1, root)]
-    pending: tuple[dict, str] | None = None
+    pending: tuple[dict, str, int] | None = None
+    list_indent: int | None = None
 
-    for raw in text.splitlines():
+    for offset, raw in enumerate(text.splitlines()):
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
+        lineno = first_line + offset
         indent = len(raw) - len(raw.lstrip())
+        if "\t" in raw[:indent]:
+            errors.append(f"line {lineno}: tab indentation is not allowed")
         stripped = raw.strip()
 
         while stack and indent <= stack[-1][0]:
             stack.pop()
         container = stack[-1][1] if stack else root
 
-        if stripped.startswith("- "):
-            if pending is None:
+        if stripped == "-" or stripped.startswith("- "):
+            if pending is None or indent < pending[2]:
+                errors.append(f"line {lineno}: list item without a parent key")
                 continue
-            parent, key = pending
+            if list_indent is not None and indent != list_indent:
+                errors.append(
+                    f"line {lineno}: list item indentation does not match the list"
+                )
+                continue
+            if list_indent is None:
+                list_indent = indent
+            parent, key, _ = pending
             if not isinstance(parent.get(key), list):
                 parent[key] = []
             parent[key].append(_scalar(stripped[2:]))
             continue
 
         if ":" not in stripped:
+            errors.append(f"line {lineno}: expected 'key: value'")
             continue
 
         key, _, value = stripped.partition(":")
         key, value = key.strip(), value.strip()
+        if not key:
+            errors.append(f"line {lineno}: empty key")
+            continue
 
         if value == "":
             child: dict = {}
             container[key] = child
             stack.append((indent, child))
-            pending = (container, key)
+            pending = (container, key, indent)
+            list_indent = None
+        elif value.startswith("["):
+            # Flow list, as in the documented `bundles: [<bundle>, ...]`
+            # schematic. Parse the simple comma-separated form; anything
+            # else starting with `[` is reported, not guessed at.
+            if not value.endswith("]"):
+                errors.append(f"line {lineno}: unterminated flow list")
+                container[key] = _scalar(value)
+            else:
+                inner = value[1:-1].strip()
+                entries = (
+                    []
+                    if not inner
+                    else [_scalar(entry) for entry in inner.split(",")]
+                )
+                if any(entry is None or not str(entry).strip() for entry in entries):
+                    errors.append(f"line {lineno}: malformed flow list")
+                container[key] = entries
+            pending = None
+            list_indent = None
         else:
             container[key] = _scalar(value)
             pending = None
+            list_indent = None
 
-    return root
+    return root, errors
 
 
-def read_frontmatter(path: Path) -> dict:
+def parse_simple_yaml(text: str) -> dict:
+    """Parse the YAML subset this project uses. Malformed lines are dropped.
+
+    Kept for callers that only need the parsed value. Validating callers
+    use parse_simple_yaml_with_errors so malformed lines fail closed.
+    """
+    data, _ = parse_simple_yaml_with_errors(text)
+    return data
+
+
+def read_frontmatter_with_errors(path: Path) -> tuple[dict, list[str]]:
+    """Read frontmatter, reporting malformed lines and unterminated blocks.
+
+    A file without an opening fence reports no parse error here; the
+    missing-key checks downstream report the absence.
+    """
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        return {}
+        return {}, []
     if not text.startswith("---"):
-        return {}
+        return {}, []
     end = text.find("\n---", 3)
     if end == -1:
-        return {}
-    return parse_simple_yaml(text[3:end])
+        return {}, ["unterminated frontmatter"]
+    return parse_simple_yaml_with_errors(text[3:end], first_line=2)
+
+
+def read_frontmatter(path: Path) -> dict:
+    meta, _ = read_frontmatter_with_errors(path)
+    return meta
 
 
 def walk_dir(path: Path) -> list[Path]:
@@ -223,6 +298,46 @@ def payload_target(relative: str) -> str:
     if relative == "AGENTS.md":
         return "AGENTS.md"
     return f".agents/{relative}"
+
+
+def git_output(root: Path, *args: str) -> str | None:
+    """Run a read-only git command in the repository. None on failure."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def recorded_config(root: Path) -> dict:
+    """Read .agents/config.yaml once. Empty dict when absent or unreadable."""
+    path = root / ".agents" / "config.yaml"
+    if not path.is_file():
+        return {}
+    try:
+        return parse_simple_yaml(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return {}
+
+
+def recorded_trees(root: Path, data: dict) -> tuple[str | None, str | None]:
+    """Return (agents.tree, optional.tree) from the recorded config."""
+    agents = data.get("agents") or {}
+    optional = data.get("optional") or {}
+    agents_tree = agents.get("tree") or None
+    optional_tree = optional.get("tree") or None
+    return (
+        str(agents_tree) if agents_tree is not None else None,
+        str(optional_tree) if optional_tree is not None else None,
+    )
 
 
 # --- checks ----------------------------------------------------------------
@@ -362,7 +477,9 @@ def check_frontmatter(root: Path, payload_mode: bool):
         for path in walk_dir(base / "skills"):
             if path.name != "SKILL.md":
                 continue
-            meta = read_frontmatter(path)
+            meta, parse_errors = read_frontmatter_with_errors(path)
+            for error in parse_errors:
+                findings.append((path, "error", f"malformed frontmatter: {error}"))
             for key in ("name", "description"):
                 if not meta.get(key):
                     findings.append((path, "error", f"missing frontmatter '{key}'"))
@@ -375,13 +492,15 @@ def check_frontmatter(root: Path, payload_mode: bool):
         for path in walk_dir(base / "agents"):
             if not path.name.endswith(".agent.md"):
                 continue
-            meta = read_frontmatter(path)
+            meta, parse_errors = read_frontmatter_with_errors(path)
+            for error in parse_errors:
+                findings.append((path, "error", f"malformed frontmatter: {error}"))
             for key in ("name", "description"):
                 if not meta.get(key):
                     findings.append((path, "error", f"missing frontmatter '{key}'"))
             for key in ("scope", "inputs", "outputs"):
                 if not meta.get(key):
-                    findings.append((path, "warning", f"missing frontmatter '{key}'"))
+                    findings.append((path, "error", f"missing frontmatter '{key}'"))
             for key in sorted(FORBIDDEN_FRONTMATTER):
                 if key in meta:
                     findings.append(
@@ -430,7 +549,7 @@ def check_references(root: Path, payload_mode: bool):
                     root, reference, payload_mode, is_optional, base
                 ).exists():
                     findings.append(
-                        (path, "warning", f"reference not found: {reference}")
+                        (path, "error", f"reference not found: {reference}")
                     )
     return findings
 
@@ -457,10 +576,13 @@ def check_config(root: Path, payload_mode: bool):
     if not path.is_file():
         return findings
     try:
-        data = parse_simple_yaml(path.read_text(encoding="utf-8"))
+        config_text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         findings.append((path, "error", "cannot read config"))
         return findings
+    data, parse_errors = parse_simple_yaml_with_errors(config_text)
+    for error in parse_errors:
+        findings.append((path, "error", f"malformed config: {error}"))
 
     agents = data.get("agents")
     if not isinstance(agents, dict):
@@ -497,14 +619,173 @@ def check_config(root: Path, payload_mode: bool):
                     (path, "error", f"exclude entry escapes the repository: {entry}")
                 )
 
+    optional = data.get("optional")
+    if optional is not None:
+        if not isinstance(optional, dict):
+            findings.append((path, "error", "optional must be a mapping"))
+        else:
+            bundles = optional.get("bundles")
+            if bundles is not None:
+                if not isinstance(bundles, list):
+                    findings.append(
+                        (path, "error", "optional.bundles must be a list")
+                    )
+                else:
+                    # Bundles on disk in payload mode supplement the index
+                    # set, so a bundle shipped in optional/ is known even
+                    # before its index row lands in this validator copy.
+                    known_bundles = KNOWN_OPTIONAL_BUNDLES | {
+                        bundle.name for bundle in optional_bundles(root)
+                    }
+                    seen: set[str] = set()
+                    for entry in bundles:
+                        if not isinstance(entry, str):
+                            findings.append(
+                                (
+                                    path,
+                                    "error",
+                                    "optional.bundles entries must be strings",
+                                )
+                            )
+                        elif (
+                            not entry
+                            or entry in (".", "..")
+                            or "/" in entry
+                            or "\\" in entry
+                        ):
+                            findings.append(
+                                (
+                                    path,
+                                    "error",
+                                    f"optional bundle name escapes the repository: {entry}",
+                                )
+                            )
+                        elif entry in seen:
+                            findings.append(
+                                (
+                                    path,
+                                    "error",
+                                    f"duplicate optional bundle: {entry}",
+                                )
+                            )
+                        else:
+                            seen.add(entry)
+                            if entry not in known_bundles:
+                                findings.append(
+                                    (
+                                        path,
+                                        "error",
+                                        f"unknown optional bundle: {entry}",
+                                    )
+                                )
+                    if all(isinstance(entry, str) for entry in bundles) and (
+                        list(bundles) != sorted(bundles)
+                    ):
+                        findings.append(
+                            (path, "error", "optional.bundles is not sorted")
+                        )
+                    if seen:
+                        providers = seen & FORGE_PROVIDER_BUNDLES
+                        if "forge" in seen and len(providers) != 1:
+                            findings.append(
+                                (
+                                    path,
+                                    "error",
+                                    "forge bundle requires exactly one provider "
+                                    "bundle (github or gitlab)",
+                                )
+                            )
+                        if providers and "forge" not in seen:
+                            findings.append(
+                                (
+                                    path,
+                                    "error",
+                                    "provider bundle requires the forge bundle",
+                                )
+                            )
+
+            optional_tree = optional.get("tree") or None
+            if optional_tree is not None and not COMMIT.match(str(optional_tree)):
+                findings.append(
+                    (path, "error", "optional.tree must be 40 lowercase hex characters")
+                )
+            if bundles and optional_tree is None:
+                findings.append(
+                    (
+                        path,
+                        "error",
+                        "optional.bundles is set but optional.tree is missing",
+                    )
+                )
+
+    # The recorded trees must come from the recorded commit. Git is the only
+    # source that can prove provenance, so this runs in payload mode, where
+    # the repository and its history are present. Installed trees are
+    # checked with shapes above only; their provenance is not provable
+    # without the upstream clone. When the recorded commit is unreachable,
+    # provenance cannot be checked; the recorded tree remains the usable
+    # base.
+    if payload_mode and commit is not None and COMMIT.match(str(commit)):
+        commit_text = str(commit)
+        reachable = git_output(
+            root, "cat-file", "-e", f"{commit_text}^{{commit}}"
+        ) is not None
+        if reachable and tree is not None and COMMIT.match(str(tree)):
+            actual = git_output(root, "rev-parse", f"{commit_text}:agents")
+            if actual is None:
+                findings.append(
+                    (
+                        path,
+                        "error",
+                        "agents.commit is not reachable in this repository",
+                    )
+                )
+            elif actual.strip() != str(tree):
+                findings.append(
+                    (
+                        path,
+                        "error",
+                        "agents.tree does not match agents.commit",
+                    )
+                )
+        if (
+            reachable
+            and isinstance(optional, dict)
+        ):
+            optional_tree = optional.get("tree") or None
+            if optional_tree is not None and COMMIT.match(str(optional_tree)):
+                actual = git_output(root, "rev-parse", f"{commit_text}:optional")
+                if actual is None:
+                    findings.append(
+                        (
+                            path,
+                            "error",
+                            "agents.commit has no optional tree",
+                        )
+                    )
+                elif actual.strip() != str(optional_tree):
+                    findings.append(
+                        (
+                            path,
+                            "error",
+                            "optional.tree does not match agents.commit",
+                        )
+                    )
+
     return findings
 
 
 def check_self_sync(root: Path, payload_mode: bool):
-    """In payload mode, every payload path must have an identical copy installed.
+    """In payload mode, the installed copy must match the recorded payload tree.
 
-    The installed copy may contain extra repository-owned files; only the
-    payload-to-installed direction is enforced.
+    Every path at the recorded commit's `agents/` tree must have an identical
+    installed copy. Missing or stale copies are errors. When git data is
+    unavailable, fall back to comparing installed copies against the payload
+    on disk, so the check still catches drift in a plain file tree.
+
+    The installed copy therefore matches the payload tree named by
+    `agents.tree` in `.agents/config.yaml`, which may lag the payload on
+    disk until the next sync.
     """
     findings = []
     if not payload_mode:
@@ -512,6 +793,32 @@ def check_self_sync(root: Path, payload_mode: bool):
     payload = root / "agents"
     if not (root / ".agents").is_dir():
         return findings
+
+    data = recorded_config(root)
+    agents_tree, _ = recorded_trees(root, data)
+
+    recorded = None
+    if agents_tree is not None and COMMIT.match(agents_tree):
+        recorded = git_output(
+            root, "ls-tree", "-r", "-z", "--name-only", agents_tree
+        )
+
+    if recorded is not None:
+        for relative in recorded.split("\0"):
+            if not relative:
+                continue
+            target = payload_target(relative)
+            candidate = root / target
+            if not candidate.is_file():
+                findings.append((Path("agents") / relative, "error", f"self-sync missing: {target}"))
+                continue
+            upstream = git_output(root, "show", f"{agents_tree}:{relative}")
+            if upstream is None:
+                findings.append((candidate, "error", f"self-sync unreadable upstream: {target}"))
+            elif candidate.read_bytes() != upstream.encode("utf-8"):
+                findings.append((Path("agents") / relative, "error", f"self-sync stale: {target}"))
+        return findings
+
     for path in walk_dir(payload):
         target = payload_target(path.relative_to(payload).as_posix())
         candidate = root / target

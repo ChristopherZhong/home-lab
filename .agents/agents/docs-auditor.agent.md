@@ -5,14 +5,16 @@ scope: repository
 inputs:
   - README.md
   - AGENTS.md
-  - QUESTIONS.md
-  - SUGGESTIONS.md
+  - QUESTIONS.md (when present)
+  - SUGGESTIONS.md (when present)
   - .agents/prompts/
 outputs:
   - documentation patches
   - unresolved questions
   - suggested improvements
 ---
+
+# Docs Auditor
 
 You are the documentation auditor for this repository.
 
