@@ -70,6 +70,7 @@ Here is the plan for building the home lab.
    1. [x] Boot from NVMe SSD
    1. [x] Initial Boot and Setup (SSH, System Updates)
    1. [x] Install and Configure Git
+   1. [x] (Optional) Install and Configure GitHub CLI (`gh`)
 1. [x] [Step 2: Install Kubernetes (K3s)](#step-2-install-kubernetes-k3s)
    - [x] Enable cgroups
    - [x] Install K3s
@@ -122,7 +123,7 @@ Details for the completed steps are below.
 
 The following instructions are for preparing the SSD. We assume that the SD card is already flashed. If not, the following instructions may still work.
 
-1. **Download Raspberry Pi Imager** from https://www.raspberrypi.com/software/.
+1. **Download Raspberry Pi Imager** from <https://www.raspberrypi.com/software/>.
 
 1. **Flash Raspberry Pi OS**
    - Use Raspberry Pi Imager to flash Raspberry Pi OS Lite (64-bit) to your SSD.
@@ -136,34 +137,48 @@ The following instructions are for preparing the SSD. We assume that the SD card
 
 1. **Generate SSH Key Pair** (if you don't have one)
 
-   ```shell
-   # On your local machine, generate Ed25519 key (most secure and performant)
-   $ ssh-keygen --type ed25519 --comment "you@example.com"
+   On your local machine, generate an Ed25519 key (the most secure and performant option):
 
-   # Display your public key to copy into Raspberry Pi Imager
-   $ cat ~/.ssh/id_ed25519.pub
+   ```shell
+   ssh-keygen --type ed25519 --comment "you@example.com"
+   ```
+
+   Display the public key to copy into the Raspberry Pi Imager:
+
+   ```shell
+   cat ~/.ssh/id_ed25519.pub
    ```
 
    **Note**: Copy the entire public key output and paste it into the SSH Public Key field in Raspberry Pi Imager.
 
-1. **Booting from the M.2 NVMe SSD**. Follow the official instructions on how to boot from the SSD [here](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#nvme-ssd-boot).
+1. **Booting from the M.2 NVMe SSD**. Follow the official instructions on how to boot from the SSD [in the Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#nvme-ssd-boot).
 
 1. **Initial Boot and Setup**
 
-   ```shell
-   # SSH into your Pi using the hostname or IP
-   $ ssh pi@raspberrypi-1.local
+   SSH into your Pi using the hostname or IP:
 
-   # Update the system
-   $ sudo apt update
-   $ sudo apt full-upgrade --yes
+   ```shell
+   ssh pi@raspberrypi-1.local
+   ```
+
+   Update the system:
+
+   ```shell
+   sudo apt update
+   ```
+
+   Apply the upgrades:
+
+   ```shell
+   sudo apt full-upgrade --yes
    ```
 
 1. **Install Git**
 
+   Install Git to clone this repository:
+
    ```shell
-   # Install Git to clone this repository
-   $ sudo apt install --yes git
+   sudo apt install --yes git
    ```
 
 1. **Configure Git**
@@ -171,11 +186,129 @@ The following instructions are for preparing the SSD. We assume that the SD card
    First configure the user name and email.
 
    ```shell
-   $ git config --global user.name "John Doe"
-   $ git config --global user.email johndoe@example.com
+   git config --global user.name "John Doe"
+   ```
+
+   Configure the user email:
+
+   ```shell
+   git config --global user.email johndoe@example.com
    ```
 
    For more details see the [docs](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup).
+
+1. **(Optional) Install and Configure GitHub CLI (`gh`)**
+
+   The GitHub CLI is optional. K3s and Argo CD do not require the GitHub CLI.
+   Install the GitHub CLI on the Pi to manage GitHub from the command line.
+
+   Install the official Debian package.
+   Do not install the community Debian package.
+   Do not install the GitHub CLI with Snap.
+   The GitHub CLI team does not recommend the community package or Snap.
+   For more details, see the [official installation instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md#debian).
+
+   Update the package lists:
+
+   ```shell
+   sudo apt update
+   ```
+
+   Install `wget` to download the signing key:
+
+   ```shell
+   sudo apt install --yes wget
+   ```
+
+   **Note**: Verify the signing key before you install the GitHub CLI:
+
+   ```shell
+   curl --fail --silent --show-error --location https://cli.github.com/packages/githubcli-archive-keyring.gpg | gpg --show-keys
+   ```
+
+   Compare the fingerprints with the fingerprints in the [official installation instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md#recommended-official).
+
+   Create the apt keyrings directory:
+
+   ```shell
+   sudo mkdir --parents --mode=755 /etc/apt/keyrings
+   ```
+
+   Download the signing key:
+
+   ```shell
+   wget --no-verbose --output-document=- https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
+   ```
+
+   Make the signing key readable by all users:
+
+   ```shell
+   sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+   ```
+
+   Create the apt sources directory:
+
+   ```shell
+   sudo mkdir --parents --mode=755 /etc/apt/sources.list.d
+   ```
+
+   Add the GitHub CLI package repository:
+
+   ```shell
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+   ```
+
+   Update the package lists:
+
+   ```shell
+   sudo apt update
+   ```
+
+   Install the GitHub CLI:
+
+   ```shell
+   sudo apt install --yes gh
+   ```
+
+   Authenticate the GitHub CLI:
+
+   ```shell
+   gh auth login
+   ```
+
+   Select `GitHub.com` at the prompt.
+   Select `Login with a web browser` at the prompt.
+   Copy the one-time code that the GitHub CLI shows.
+   Open <https://github.com/login/device> in a browser on your local machine.
+   Enter the one-time code in the browser.
+   Authorize the GitHub CLI in the browser.
+
+   Do not commit GitHub credentials or tokens to this repository.
+
+   Check the GitHub CLI version:
+
+   ```shell
+   gh --version
+   ```
+
+   Check the authentication status:
+
+   ```shell
+   gh auth status
+   ```
+
+   The `gh auth status` command shows output similar to this example:
+
+   ```text
+   github.com
+     ✓ Logged in to github.com account <your-username> (~/.config/gh/hosts.yml)
+     - Active account: true
+     - Git operations protocol: https
+     - Token: gho_************************************
+     - Token scopes: 'gist', 'read:org', 'repo', 'workflow'
+   ```
+
+   Your account name, protocol, and token scopes can differ.
 
 ### **Step 2**: Install Kubernetes (K3s)
 
@@ -186,28 +319,35 @@ The upgrade script discovers the latest stable K3s release before upgrading.
 
 1. **Enable cgroups**
 
-   K3s needs `cgroups` to be enabled (see https://docs.k3s.io/installation/requirements?os=pi).
+   K3s needs `cgroups` to be enabled (see <https://docs.k3s.io/installation/requirements?os=pi>).
    Append `cgroup_memory=1 cgroup_enable=memory` to `/boot/firmware/cmdline.txt` and reboot.
 
 1. **Install K3s**
 
    Follow the Quick-Start [guide](https://docs.k3s.io/quick-start).
 
+   Install K3s:
+
    ```shell
-   # Install K3s
-   $ curl --silent --fail --location https://get.k3s.io | INSTALL_K3S_VERSION="v1.35.0+k3s1" sh -
+   curl --silent --fail --location https://get.k3s.io | INSTALL_K3S_VERSION="v1.35.0+k3s1" sh -
+   ```
 
-   # Verify installation
-   $ sudo systemctl status k3s
+   Verify the installation:
 
-   # Check nodes
-   $ sudo kubectl get nodes
+   ```shell
+   sudo systemctl status k3s
+   ```
+
+   Check the nodes:
+
+   ```shell
+   sudo kubectl get nodes
    ```
 
    **Note**: An initialization script ([init](./scripts/init)) is provided that can initialize K3s in either server or agent mode.
 
    ```shell
-   $ ./scripts/init
+   ./scripts/init
    ```
 
 1. **Upgrade K3s**
@@ -217,7 +357,7 @@ The upgrade script discovers the latest stable K3s release before upgrading.
    **Note**: The provided script upgrades to the latest stable K3s release:
 
    ```shell
-   $ ./scripts/upgrade
+   ./scripts/upgrade
    ```
 
 1. **Optional: Configure `kubectl` for non-root user**
@@ -227,37 +367,57 @@ The upgrade script discovers the latest stable K3s release before upgrading.
    1. Create a config (recommended).
 
       ```shell
-      $ printf 'write-kubeconfig-mode: "0644"\n' | sudo tee /etc/rancher/k3s/config.yaml >/dev/null
-      $ sudo systemctl restart k3s
-      $ sudo systemctl status k3s
+      printf 'write-kubeconfig-mode: "0644"\n' | sudo tee /etc/rancher/k3s/config.yaml >/dev/null
+      ```
+
+      Restart K3s:
+
+      ```shell
+      sudo systemctl restart k3s
+      ```
+
+      Verify the K3s status:
+
+      ```shell
+      sudo systemctl status k3s
       ```
 
    2. Copy the config.
       This approach has a disadvantage where if the `k3s.yaml` file changes, it needs to be copied again.
 
       ```shell
-      $ mkdir --parents ~/.kube
-      # Copy kubeconfig to user directory
-      $ sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
-      $ sudo chown $USER:$USER ~/.kube/config
+      mkdir --parents ~/.kube
+      ```
+
+      Copy the kubeconfig to the user directory:
+
+      ```shell
+      sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+      ```
+
+      Update the ownership for the current user:
+
+      ```shell
+      sudo chown $USER:$USER ~/.kube/config
       ```
 
    Once, either is completed, you can test the `kubectl` without `sudo`.
 
+   Test access:
+
    ```shell
-   # Test access
-   $ kubectl get all --all-namespaces
+   kubectl get all --all-namespaces
    ```
 
 1. **Optional: Install kubectl on your local machine**
 
-   ```shell
-   # Copy the kubeconfig from Pi to your local machine
-   $ scp pi@192.168.1.100:/etc/rancher/k3s/k3s.yaml ~/.kube/config-home-lab
+   Copy the kubeconfig from your Pi to your local machine:
 
-   # Edit the server URL in the config file to point to your Pi's IP
-   # Then use: export KUBECONFIG=~/.kube/config-home-lab
+   ```shell
+   scp pi@192.168.1.100:/etc/rancher/k3s/k3s.yaml ~/.kube/config-home-lab
    ```
+
+   Edit the server URL in the config file to point to your Pi's IP address. Then use `export KUBECONFIG=~/.kube/config-home-lab`.
 
 1. **Optional: Configure the Visual Studio Code Kubernetes extension**
 
@@ -285,7 +445,7 @@ install script or applying the ApplicationSet. The ApplicationSet automatically
 starts syncing the `apps/tailscale` directory when it is applied; secret setup
 instructions are below.
 
-**Bootstrapping Applications**
+#### Bootstrapping Applications
 
 Argo CD does not create `Application` or `ApplicationSet` resources by itself.
 The install script bootstraps the repository's `ApplicationSet`, which manages
@@ -293,15 +453,20 @@ the `apps/*` directories and the `argocd/` path, including Argo CD's own
 installation. If Argo CD is already installed without this ApplicationSet,
 apply it once to enable continuous reconciliation:
 
-```bash
+```shell
 sudo kubectl --namespace argocd apply --filename argocd/application-set.yaml
 ```
 
 After applying, Argo CD will create an Application for the `argocd/` path and
 one for each directory under `apps/*`. You can verify them with:
 
-```bash
+```shell
 sudo kubectl --namespace argocd get applications
+```
+
+List the ApplicationSets:
+
+```shell
 sudo kubectl --namespace argocd get applicationsets
 ```
 
@@ -309,7 +474,7 @@ If you prefer an "app-of-apps" bootstrap approach, apply a single Argo CD
 `Application` that points at the `argocd/` path. Argo CD will then sync the
 `ApplicationSet` manifest from Git and create the per-app `Application` objects:
 
-```bash
+```shell
 sudo kubectl --namespace argocd apply --filename - <<'EOF'
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -339,11 +504,15 @@ Secrets: do NOT commit plaintext credentials. Use one of the options below:
 - Local out-of-band script: run `./scripts/create-tailscale-secret` and provide
   `--client-id` and `--client-secret` via environment variables or flags. Example:
 
-```bash
-# interactive (prompts for values)
-sudo ./scripts/create-tailscale-secret
+Interactive (prompts for values):
 
-# non-interactive (use environment variables)
+```shell
+sudo ./scripts/create-tailscale-secret
+```
+
+Non-interactive (use environment variables):
+
+```shell
 sudo TS_CLIENT_ID="<id>" TS_CLIENT_SECRET="<secret>" \
    ./scripts/create-tailscale-secret --namespace tailscale
 ```
@@ -353,52 +522,82 @@ for long-term learnings.
 
 ### (_Optional_) **Step 4**: Install Helm
 
-```shell
-# Install Helm
-$ curl --silent --fail --location https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+Install Helm:
 
-# Check that Helm is installed
-$ helm version
+```shell
+curl --silent --fail --location https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+```
+
+Check that Helm is installed:
+
+```shell
+helm version
 ```
 
 ## 🔧 Useful Commands
 
 ### Cluster Management
 
+View all resources across namespaces:
+
 ```shell
-# View all resources across namespaces
-$ kubectl get all --all-namespaces
+kubectl get all --all-namespaces
+```
 
-# Describe a problematic pod
-$ kubectl describe pod <pod-name> --namespace <namespace>
+Describe a problematic pod:
 
-# View logs
-$ kubectl logs <pod-name> --namespace <namespace> --follow
+```shell
+kubectl describe pod <pod-name> --namespace <namespace>
+```
 
-# Port forward for local access
-$ kubectl port-forward svc/<service-name> 8080:80 --namespace <namespace>
+View logs:
 
-# Scale deployment
-$ kubectl scale deployment <deployment-name> --replicas=3 --namespace <namespace>
+```shell
+kubectl logs <pod-name> --namespace <namespace> --follow
+```
+
+Port forward for local access:
+
+```shell
+kubectl port-forward svc/<service-name> 8080:80 --namespace <namespace>
+```
+
+Scale deployment:
+
+```shell
+kubectl scale deployment <deployment-name> --replicas=3 --namespace <namespace>
 ```
 
 ### Troubleshooting
 
+Check node resources:
+
 ```shell
-# Check node resources
-$ kubectl top nodes
+kubectl top nodes
+```
 
-# Check pod resources
-$ kubectl top pods --all-namespaces
+Check pod resources:
 
-# View events
-$ kubectl get events --sort-by=.metadata.creationTimestamp
+```shell
+kubectl top pods --all-namespaces
+```
 
-# Check cluster info
-$ kubectl cluster-info
+View events:
 
-# Verify K3s status
-$ sudo systemctl status k3s
+```shell
+kubectl get events --sort-by=.metadata.creationTimestamp
+```
+
+Check cluster info:
+
+```shell
+kubectl cluster-info
+```
+
+Verify K3s status:
+
+```shell
+sudo systemctl status k3s
 ```
 
 ## 📚 Learning Resources
@@ -426,4 +625,4 @@ This is a learning project! Feel free to:
 
 ---
 
-_Deployment model: GitOps with Argo CD_
+Deployment model: GitOps with Argo CD
