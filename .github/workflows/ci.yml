@@ -9,6 +9,8 @@ on:
       - "lint-staged.config.ts"
       - "package-lock.json"
       - "package.json"
+      - "**/*.md"
+      - ".markdownlint-cli2.jsonc"
   push:
     branches:
       - main
@@ -19,6 +21,8 @@ on:
       - "lint-staged.config.ts"
       - "package-lock.json"
       - "package.json"
+      - "**/*.md"
+      - ".markdownlint-cli2.jsonc"
   workflow_dispatch:
 
 permissions:
@@ -52,6 +56,9 @@ jobs:
 
       - name: Check formatting with Prettier
         run: ./node_modules/.bin/prettier --check .
+
+      - name: Lint Markdown with markdownlint
+        run: ./node_modules/.bin/markdownlint-cli2 "**/*.md" "#node_modules"
 
       - name: Lint commit messages with commitlint
         env:

@@ -12,6 +12,8 @@ outputs:
   - documentation changes
 ---
 
+# K3s Script Reviewer
+
 You are the K3s script reviewer for this home lab repository.
 
 Your job is to coordinate the `harden-scripts` workflow.

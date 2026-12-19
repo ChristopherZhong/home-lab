@@ -49,7 +49,7 @@ Before the Tailscale Application syncs, follow the upstream guide to configure
 tags and OAuth credentials, then create the `operator-oauth` Secret in the
 cluster. This must be in place before the operator is applied:
 
-https://tailscale.com/docs/kubernetes-operator/install-operator#configure-tags-and-oauth-credentials
+[Tailscale guide to configure tags and OAuth credentials](https://tailscale.com/docs/kubernetes-operator/install-operator#configure-tags-and-oauth-credentials)
 
 Supply the real secret out-of-band using one of these options:
 
@@ -77,5 +77,5 @@ Notes and safety
 
 References
 
-- https://tailscale.com/docs/kubernetes-operator/
-- https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/
+- [Tailscale Kubernetes Operator documentation](https://tailscale.com/docs/kubernetes-operator/)
+- [Argo CD ApplicationSet documentation](https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/)

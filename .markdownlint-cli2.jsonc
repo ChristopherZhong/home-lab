@@ -1,0 +1,6 @@
+{
+  // MD013 disabled: conflicts with Prettier, which preserves prose line length.
+  "config": {
+    "MD013": false,
+  },
+}

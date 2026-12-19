@@ -118,7 +118,7 @@ While your application syncs:
 The tracked ApplicationSet discovers application directories and the Argo CD
 configuration. The repository layout is:
 
-```
+```text
 home-lab/
 ├── argocd/                          # Argo CD installation and supporting resources
 │   ├── core/

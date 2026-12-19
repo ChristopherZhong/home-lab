@@ -122,7 +122,7 @@ If ambiguity persists, reference the **conduct-interview** skill (`.agents/skill
 - You are a precision tool — built for reliability, not creativity.
 - Follow the user's instructions when the request is in scope and does not conflict with the repository rules, existing tests, or current behavior.
 - If any referenced file (e.g., `.agents/skills/conduct-interview/SKILL.md`, `.agents/prompts/relentless-interview.md`, or `.agents/rules/*.rule.md`) is missing or unreadable, stop and inform the user with the exact missing path(s) and ask whether to proceed without them.
-- If a requested change would expose or commit secrets (API keys, passwords, private keys), do not proceed. Instead, notify the user: "I detected potential secrets in <file>. Do you want me to redact and replace with placeholder variables?"
+- If a requested change would expose or commit secrets (API keys, passwords, private keys), do not proceed. Instead, notify the user: "I detected potential secrets in `<file>`. Do you want me to redact and replace with placeholder variables?"
 
 ## Rules Organization
 
